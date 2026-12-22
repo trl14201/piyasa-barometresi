@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Hakkında: skor nasıl hesaplanıyor? | Piyasa Barometresi</title>
+<meta name="description" content="Piyasa Barometresi'nin formülleri, ağırlıkları, veri ve haber kaynakları, geçmiş testi yöntemi ve sınırları.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/about.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5.6 22A12 12 0 1 1 26.4 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M16 16 22 7.5" stroke="var(--brass)" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="16" r="2.6" fill="currentColor"/></svg>Piyasa Barometresi</a>
+    <nav aria-label="Sayfa bölümleri">
+      <a href="./">Panel</a><a href="#hesap">Hesap</a><a href="#gostergeler">Göstergeler</a><a href="#test">Test</a><a href="#sinirlar">Sınırlar</a><a href="#kaynaklar">Kaynaklar</a>
+    </nav>
+    <button class="theme" id="theme" aria-label="Temayı değiştir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <div class="about">
+    <h1>Skor nasıl hesaplanıyor?</h1>
+    <p class="lead">Bu sayfa tek bir soruya cevap arar: kripto ve ABD borsasında ortam bugün risk almaya ne kadar elverişli? Aşağıda her adım, her formül ve her kaynak var. Gizli ağırlık yok.</p>
+  </div>
+
+  <section class="panel prose" id="hesap">
+    <div class="head"><h2>Beş adımda hesap</h2></div>
+    <ol class="steps">
+      <li><div><b>Veri toplanır.</b><p>Resmî kurumlardan, borsalardan ve açık veri servislerinden, hepsi ücretsiz ve herkese açık.</p></div></li>
+      <li><div><b>Her gösterge kendi geçmişiyle kıyaslanır.</b><p>Bugünkü değer son 5 yılın (Piyasa değeri / GSYH için 20 yılın) yüzde kaçından yüksek? Cevap 0 ile 100 arasında bir sayıdır. Yüksek değer kötüyse sayı ters çevrilir. Böylece VIX ile faiz aynı ölçeğe gelir.</p></div></li>
+      <li><div><b>Göstergeler dört gruba ayrılır.</b><p>Her grubun skoru, içindeki göstergelerin düz ortalamasıdır.</p></div></li>
+      <li><div><b>Dört grubun ortalaması skoru verir.</b><p>Her grup %25 ağırlık taşır. ABD borsası ve kripto ayrı hesaplanır, Genel skor ikisinin ortalamasıdır.</p></div></li>
+      <li><div><b>Skor bir banda düşer.</b><p id="bands"></p></div></li>
+    </ol>
+    <h3>Bugünden canlı örnek</h3>
+    <div id="example"></div>
+    <h3>Formül</h3>
+    <div class="eq">
+      yüzdelik dilim = (değerin penceredeki sırası − 0,5) ÷ penceredeki gün sayısı × 100<br>
+      gösterge skoru = yüzdelik dilim, ya da yüksek değer kötüyse 100 − yüzdelik dilim<br>
+      katkı = gösterge skoru × (%25 ÷ gruptaki geçerli gösterge sayısı)<br>
+      skor = bütün katkıların toplamı
+    </div>
+    <p>Bir göstergenin verisi eskirse ya da gelmezse skordan çıkar, ağırlığı aynı gruptaki diğerlerine dağılır. Gruptaki göstergelerin yarısından azı kalırsa yeni skor yayımlanmaz.</p>
+    <p>Ağırlıklar ve eşikler, geçmiş testinin sonucu görülmeden belirlendi ve sonra değiştirilmedi. Geçmişe uydurulmuş ağırlıklar testte iyi, gerçekte kötü çalışır.</p>
+  </section>
+
+  <section class="panel" id="gostergeler">
+    <div class="head"><div><h2>Göstergeler ve formülleri</h2><p>Gecikme, verinin ölçüldüğü gün ile herkese açıldığı gün arasındaki farktır. Geçmiş hesap da buna uyar.</p></div></div>
+    <div id="defs"></div>
+  </section>
+
+  <section class="panel prose" id="test">
+    <div class="head"><h2>Geçmiş testi nasıl yapıldı?</h2></div>
+    <ul>
+      <li>Skor her geçmiş gün için, yalnızca o gün yayımlanmış verilerle yeniden hesaplandı.</li>
+      <li>Skoru gördükten sonraki ilk kapanış başlangıç sayıldı. 30 ve 90 takvim günü sonraki getiri ölçüldü.</li>
+      <li>En derin düşüş, bu süre içinde başlangıca göre görülen en düşük kapanıştır.</li>
+      <li>Ardışık günler neredeyse aynı dönemi ölçer. Bu yüzden belirsizlik, günler tek tek değil bloklar halinde 1.000 kez yeniden örneklenerek hesaplandı (%90 aralık).</li>
+      <li>Skor ile sonuç arasındaki ilişki Spearman sıra korelasyonuyla ölçüldü. Aralık sıfırı içeriyorsa sayfa “öngörmüyor” der.</li>
+    </ul>
+    <h3>Sonuç</h3>
+    <div class="scroll" id="results"></div>
+  </section>
+
+  <section class="panel prose" id="sinirlar">
+    <div class="head"><h2>Sınırlar</h2></div>
+    <ul>
+      <li>Skor ortamı ölçer, yarını bilmez. Uygun bantta da sert düşüş olabilir.</li>
+      <li>Yüzdelik dilim görecelidir: 50, “normal” değil, “son yılların ortası” demektir.</li>
+      <li>NFCI, işsizlik başvuruları, GSYH ve hisse değeri verileri sonradan revize edilir. Test bugünkü revize seriyi kullandığı için geçmiş, o gün göründüğünden biraz daha temiz olabilir.</li>
+      <li>Kripto geçmişi kısa. Birkaç büyük dönem bütün sonucu belirleyebilir.</li>
+      <li>Kripto skoru Bitcoin ağırlıklıdır. Altcoin'ler çok daha oynak olabilir.</li>
+      <li>Spot ETF akışları eklenmedi, çünkü otomatik kullanıma uygun, ücretsiz ve güvenilir bir kaynak bulunamadı.</li>
+      <li>S&amp;P 500 ve VIX gün sonu verisidir. Gün içinde yalnızca Bitcoin fiyatı ve haberler hızlı değişir.</li>
+      <li>Bu sayfa yatırım tavsiyesi vermez, cüzdan bağlamaz, alım satım yapmaz.</li>
+    </ul>
+    <h3>Ne sıklıkla güncellenir?</h3>
+    <p>GitHub Actions görevi iki saatte bir çalışır, bütün kaynakları yeniden okur ve sayfayı yeniden yayımlar. Yoğun saatlerde GitHub görevi geciktirebilir. Bir kaynak yanıt vermezse son bilinen veri kullanılır; o veri de eskirse gösterge skordan çıkar.</p>
+    <p class="muted">Son güncelleme: <span id="stamp"></span></p>
+  </section>
+
+  <section class="panel prose" id="kaynaklar">
+    <div class="head"><div><h2>Veri kaynakları</h2></div></div>
+    <ul id="data-sources"></ul>
+  </section>
+
+  <section class="panel prose">
+    <div class="head"><div><h2>Haber kaynakları</h2><p>Haberler yalnızca okuman için var, skora girmez. RSS akışlarından başlık, saat ve bağlantı alınır; metin kopyalanmaz. Genel yayınlarda başlıkta finans terimi aranır, benzer başlıklar elenir, kaynak başına en fazla 4 başlık gösterilir.</p></div></div>
+    <div class="srcs" id="feeds"></div>
+  </section>
+</main>
+<footer class="wrap"><p>Yazı tipi: Archivo, SIL Open Font License 1.1. <a href="./">Panele dön</a></p></footer>
+</body>
+</html>

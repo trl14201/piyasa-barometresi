@@ -1,0 +1,198 @@
+"""Barometrenin bütün kuralları burada durur.
+
+Hakkında sayfası bu dosyadan üretilir; formül değişirse açıklama da değişir.
+Ağırlıklar bilinçli olarak eşittir ve geçmiş teste bakılarak ayarlanmamıştır.
+"""
+
+YEAR = 365
+
+PILLARS = {
+    "makro": {
+        "label": "Makro ve likidite",
+        "question": "Sisteme para giriyor mu, finansman kolay mı?",
+    },
+    "stres": {
+        "label": "Piyasa stresi",
+        "question": "Piyasa sakin mi, panik mi fiyatlanıyor?",
+    },
+    "deger": {
+        "label": "Değerleme ve trend",
+        "question": "Fiyat yukarı gidiyor mu, pahalı mı?",
+    },
+    "pozisyon": {
+        "label": "Pozisyonlanma ve duygu",
+        "question": "Herkes aynı tarafa mı yığıldı?",
+    },
+}
+PILLAR_WEIGHT = 0.25
+
+MARKETS = {
+    "abd": {"label": "ABD borsası", "price": "S&P 500"},
+    "kripto": {"label": "Kripto", "price": "Bitcoin"},
+}
+
+# Alt sınır dahil. Eşikler de testten önce sabitlendi.
+BANDS = [
+    {"key": "riskli", "label": "Riskli", "min": 0, "max": 40},
+    {"key": "temkinli", "label": "Temkinli", "min": 40, "max": 60},
+    {"key": "uygun", "label": "Uygun", "min": 60, "max": 100},
+]
+
+SOURCES = {
+    "fred": {"name": "FRED, St. Louis Fed", "url": "https://fred.stlouisfed.org/"},
+    "cboe": {"name": "Cboe", "url": "https://www.cboe.com/tradable_products/vix/vix_historical_data/"},
+    "cftc": {"name": "CFTC, Commitments of Traders", "url": "https://publicreporting.cftc.gov/"},
+    "coinmetrics": {"name": "Coin Metrics Community", "url": "https://coinmetrics.io/community-network-data/"},
+    "coinbase": {"name": "Coinbase Exchange", "url": "https://exchange.coinbase.com/"},
+    "deribit": {"name": "Deribit", "url": "https://www.deribit.com/"},
+    "defillama": {"name": "DefiLlama", "url": "https://defillama.com/stablecoins"},
+    "alternative": {"name": "Alternative.me", "url": "https://alternative.me/crypto/fear-and-greed-index/"},
+}
+
+# direction: +1 yüksek değer iyi, -1 yüksek değer kötü.
+# window: yüzdelik dilimin baktığı gün sayısı. max_age: bu kadar gün eskirse skordan düşer.
+# good/bad: skor 50'nin üstünde / altındayken okunan cümle. Hepsi kendi geçmişine göredir.
+INDICATORS = [
+    dict(key="netlik", pillar="makro", markets=["abd", "kripto"], direction=1, window=5 * YEAR, max_age=21,
+         label="Fed net likiditesi", unit="pct", source="fred", series="WALCL, WTREGEN, RRPONTSYD",
+         formula="(Fed bilançosu − Hazine hesabı − ters repo) toplamının 91 günlük % değişimi",
+         why="Piyasada dolaşabilecek dolar arttıkça riskli varlıklar desteklenir.",
+         good="Fed likiditesinin seyri son 5 yıla göre güçlü", bad="Fed likiditesinin seyri son 5 yıla göre zayıf"),
+    dict(key="nfci", pillar="makro", markets=["abd", "kripto"], direction=-1, window=5 * YEAR, max_age=21,
+         label="Finansal koşullar", unit="num2", source="fred", series="NFCI",
+         formula="Chicago Fed finansal koşullar endeksinin seviyesi",
+         why="Yükselmesi kredinin ve finansmanın sıkılaştığını gösterir.",
+         good="Finansal koşullar son 5 yıla göre gevşek", bad="Finansal koşullar son 5 yıla göre sıkı"),
+    dict(key="reelfaiz", pillar="makro", markets=["abd", "kripto"], direction=-1, window=5 * YEAR, max_age=12,
+         label="Reel faiz değişimi", unit="ppchg", source="fred", series="DFII10",
+         formula="10 yıllık reel tahvil faizinin 91 günlük değişimi",
+         why="Reel faiz hızla yükselirse risk almadan kazanç cazipleşir, hisse ve kripto baskılanır.",
+         good="Reel faizin yönü destekliyor", bad="Reel faizin yönü baskı yapıyor"),
+    dict(key="dolar", pillar="makro", markets=["abd", "kripto"], direction=-1, window=5 * YEAR, max_age=16,
+         label="Dolar endeksi değişimi", unit="pct", source="fred", series="DTWEXBGS",
+         formula="Geniş dolar endeksinin 91 günlük % değişimi",
+         why="Güçlenen dolar küresel likiditeyi daraltır.",
+         good="Dolar tarafında baskı düşük", bad="Dolar son 5 yıla göre güçlü seyrediyor"),
+    dict(key="issizlik", pillar="makro", markets=["abd", "kripto"], direction=-1, window=5 * YEAR, max_age=21,
+         label="İşsizlik başvuruları", unit="pct", source="fred", series="ICSA",
+         formula="4 haftalık ortalamanın 52 haftalık ortalamaya % farkı",
+         why="Ekonomi bozulurken ilk hareket eden verilerden biri haftalık başvurulardır.",
+         good="İşsizlik başvuruları sakin", bad="İşsizlik başvuruları eğilimine göre yüksek"),
+    dict(key="stablecoin", pillar="makro", markets=["kripto"], direction=1, window=5 * YEAR, max_age=5,
+         label="Stablecoin arzı", unit="pct", source="defillama", series="Dolar bazlı stablecoin toplamı",
+         formula="Dolar bazlı stablecoin arzının 30 günlük % değişimi",
+         why="Kripto içindeki nakittir. Büyümesi piyasaya yeni para girdiğini gösterir.",
+         good="Stablecoin arzı son 5 yıla göre hızlı büyüyor", bad="Stablecoin arzının büyümesi son 5 yıla göre zayıf"),
+
+    dict(key="vix", pillar="stres", markets=["abd", "kripto"], direction=-1, window=5 * YEAR, max_age=7,
+         label="VIX", unit="num1", source="cboe", series="VIX",
+         formula="S&P 500 opsiyonlarının 30 günlük oynaklık beklentisi",
+         why="Yatırımcıların koruma için ödediği bedeldir. Yüksekse piyasa tedirgindir.",
+         good="VIX son 5 yıla göre sakin", bad="VIX son 5 yıla göre yüksek"),
+    dict(key="vixvade", pillar="stres", markets=["abd"], direction=-1, window=5 * YEAR, max_age=7,
+         label="VIX vade yapısı", unit="num2", source="cboe", series="VIX, VIX3M",
+         formula="VIX ÷ 3 aylık VIX",
+         why="1'in üstü, yakın vadeli korkunun uzun vadeyi geçtiğini gösterir. Panik işaretidir.",
+         good="Yakın vadeli korku düşük", bad="Yakın vadeli korku, uzun vadeye göre yükselmiş"),
+    dict(key="kredi", pillar="stres", markets=["abd"], direction=-1, window=5 * YEAR, max_age=12,
+         label="Kredi primi", unit="pp", source="fred", series="BAA10Y",
+         formula="Baa notlu şirket tahvili faizi − 10 yıllık Hazine faizi",
+         why="Şirketlere borç verenlerin istediği ek getiridir. Açılması kredi stresidir.",
+         good="Kredi primi son 5 yıla göre dar", bad="Kredi primi son 5 yıla göre geniş"),
+    dict(key="btcvol", pillar="stres", markets=["kripto"], direction=-1, window=5 * YEAR, max_age=5,
+         label="BTC gerçekleşen oynaklık", unit="pctlevel", source="coinmetrics", series="PriceUSD",
+         formula="Günlük getirilerin 30 günlük standart sapması × √365",
+         why="Fiyatın fiilen ne kadar savrulduğunu ölçer.",
+         good="Bitcoin'in fiyat hareketi son 5 yıla göre sakin", bad="Bitcoin'in fiyatı sert savruluyor"),
+    dict(key="dvol", pillar="stres", markets=["kripto"], direction=-1, window=5 * YEAR, max_age=5,
+         label="BTC beklenen oynaklık", unit="num1", source="deribit", series="BTC DVOL",
+         formula="Bitcoin opsiyonlarının 30 günlük oynaklık beklentisi (DVOL)",
+         why="VIX'in Bitcoin karşılığıdır.",
+         good="Opsiyon piyasası Bitcoin'de sakinlik bekliyor", bad="Opsiyon piyasası Bitcoin'de sert hareket bekliyor"),
+
+    dict(key="sptrend", pillar="deger", markets=["abd"], direction=1, window=5 * YEAR, max_age=7,
+         label="S&P 500 trendi", unit="pct", source="cboe", series="SPX",
+         formula="Fiyatın 200 işlem günlük ortalamaya % uzaklığı",
+         why="Fiyat ortalamanın altına indikçe trend zayıflar.",
+         good="S&P 500'ün trendi son 5 yıla göre güçlü", bad="S&P 500'ün trendi son 5 yıla göre zayıf"),
+    dict(key="spmom", pillar="deger", markets=["abd"], direction=1, window=5 * YEAR, max_age=7,
+         label="S&P 500 momentumu", unit="pct", source="cboe", series="SPX",
+         formula="126 işlem günlük (yaklaşık 6 ay) getiri",
+         why="Süren trendin gücünü gösterir.",
+         good="S&P 500'ün 6 aylık ivmesi güçlü", bad="S&P 500'ün 6 aylık ivmesi zayıf"),
+    dict(key="buffett", pillar="deger", markets=["abd"], direction=-1, window=20 * YEAR, max_age=7,
+         label="Piyasa değeri / GSYH", unit="pctlevel", source="fred", series="NCBEILQ027S, GDP ve SPX",
+         formula="Şirketlerin toplam hisse değeri ÷ GSYH. Çeyreklik veri, S&P 500'ün değişimiyle bugüne taşınır",
+         why="Hisselerin ekonomiye göre ne kadar pahalı olduğunu ölçer. 20 yıllık pencereyle bakılır.",
+         good="ABD hisseleri son 20 yıla göre pahalı değil", bad="ABD hisseleri son 20 yıla göre pahalı"),
+    dict(key="btctrend", pillar="deger", markets=["kripto"], direction=1, window=5 * YEAR, max_age=5,
+         label="Bitcoin trendi", unit="pct", source="coinmetrics", series="PriceUSD",
+         formula="Fiyatın 200 günlük ortalamaya % uzaklığı",
+         why="Yükseliş ve düşüş dönemlerini ayırmanın yaygın yollarından biridir.",
+         good="Bitcoin'in trendi son 5 yıla göre güçlü", bad="Bitcoin'in trendi son 5 yıla göre zayıf"),
+    dict(key="btcmom", pillar="deger", markets=["kripto"], direction=1, window=5 * YEAR, max_age=5,
+         label="Bitcoin momentumu", unit="pct", source="coinmetrics", series="PriceUSD",
+         formula="90 günlük getiri",
+         why="Süren trendin gücünü gösterir.",
+         good="Bitcoin'in 3 aylık ivmesi güçlü", bad="Bitcoin'in 3 aylık ivmesi zayıf"),
+    dict(key="mvrv", pillar="deger", markets=["kripto"], direction=-1, window=5 * YEAR, max_age=5,
+         label="MVRV", unit="num2", source="coinmetrics", series="CapMVRVCur",
+         formula="Bitcoin'in piyasa değeri ÷ coin'lerin son hareket ettiği fiyattan değeri",
+         why="Ortalama yatırımcının kârda mı zararda mı olduğunu gösterir. 1'in altı ortalama zarardır.",
+         good="Bitcoin zincir üstü maliyete göre ucuz", bad="Bitcoin zincir üstü maliyete göre pahalı"),
+
+    dict(key="cot", pillar="pozisyon", markets=["abd"], direction=-1, window=5 * YEAR, max_age=21,
+         label="Fon yöneticisi pozisyonu", unit="pctlevel", source="cftc", series="E-mini S&P 500, Asset Manager",
+         formula="(Uzun − kısa sözleşme) ÷ toplam açık pozisyon",
+         why="Fonlar zaten doluysa alacak kimse azalır. Ters gösterge olarak kullanılır.",
+         good="Fonlar vadeli piyasada aşırı yığılmamış", bad="Fonların uzun pozisyonu kalabalık"),
+    dict(key="vrp", pillar="pozisyon", markets=["abd"], direction=1, window=5 * YEAR, max_age=7,
+         label="Korku primi", unit="num1", source="cboe", series="VIX, SPX",
+         formula="VIX − S&P 500'ün 20 işlem günlük gerçekleşen oynaklığı",
+         why="Beklenen ile yaşanan oynaklık farkıdır. Yüksekken korunma talebi fazladır, rehavet yoktur.",
+         good="Yatırımcılar korunuyor, rehavet yok", bad="Korunma talebi düşük, rehavet işareti"),
+    dict(key="fng", pillar="pozisyon", markets=["kripto"], direction=-1, window=5 * YEAR, max_age=4,
+         label="Korku ve Açgözlülük", unit="int", source="alternative", series="Crypto Fear & Greed",
+         formula="0 (aşırı korku) ile 100 (aşırı açgözlülük) arası endeks",
+         why="Ters göstergedir: açgözlülük kalabalığı, korku ise boşalmış pozisyonu anlatır.",
+         good="Kalabalık korkmuş, açgözlülük yok", bad="Açgözlülük son 5 yıla göre yüksek"),
+    dict(key="funding", pillar="pozisyon", markets=["kripto"], direction=-1, window=5 * YEAR, max_age=4,
+         label="Fonlama oranı", unit="pct2level", source="deribit", series="BTC-PERPETUAL",
+         formula="Saatlik fonlamanın 7 günlük ortalaması, yıllığa çevrilmiş",
+         why="Kaldıraçlı alıcıların ödediği bedeldir. Yüksekse yükseliş borçla taşınıyordur.",
+         good="Kaldıraçlı alıcı yığılması yok", bad="Kaldıraçlı alıcılar yığılmış"),
+]
+
+# cat: kripto | abd | makro. strict: genel haber de yayımlar, başlıkta finans kelimesi aranır.
+FEEDS = [
+    dict(name="Cointelegraph", cat="kripto", url="https://cointelegraph.com/rss", home="https://cointelegraph.com"),
+    dict(name="CoinDesk", cat="kripto", url="https://www.coindesk.com/arc/outboundfeeds/rss/", home="https://www.coindesk.com"),
+    dict(name="The Block", cat="kripto", url="https://www.theblock.co/rss.xml", home="https://www.theblock.co"),
+    dict(name="Decrypt", cat="kripto", url="https://decrypt.co/feed", home="https://decrypt.co", strict=True),
+    dict(name="DL News", cat="kripto", url="https://www.dlnews.com/arc/outboundfeeds/rss/", home="https://www.dlnews.com"),
+    dict(name="Protos", cat="kripto", url="https://protos.com/feed/", home="https://protos.com", strict=True),
+    dict(name="CryptoSlate", cat="kripto", url="https://cryptoslate.com/feed/", home="https://cryptoslate.com"),
+    dict(name="The Defiant", cat="kripto", url="https://thedefiant.io/api/feed", home="https://thedefiant.io", strict=True),
+    dict(name="Bitcoin Magazine", cat="kripto", url="https://bitcoinmagazine.com/.rss/full/", home="https://bitcoinmagazine.com"),
+    dict(name="CNBC", cat="abd", url="https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", home="https://www.cnbc.com", strict=True),
+    dict(name="CNBC Markets", cat="abd", url="https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", home="https://www.cnbc.com/markets/"),
+    dict(name="MarketWatch", cat="abd", url="https://feeds.content.dowjones.io/public/rss/mw_topstories", home="https://www.marketwatch.com", strict=True),
+    dict(name="WSJ Markets", cat="abd", url="https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", home="https://www.wsj.com/finance"),
+    dict(name="Financial Times", cat="abd", url="https://www.ft.com/markets?format=rss", home="https://www.ft.com/markets"),
+    dict(name="Investing.com", cat="abd", url="https://www.investing.com/rss/news_25.rss", home="https://www.investing.com"),
+    dict(name="Seeking Alpha", cat="abd", url="https://seekingalpha.com/market_currents.xml", home="https://seekingalpha.com"),
+    dict(name="Fortune", cat="abd", url="https://fortune.com/feed/", home="https://fortune.com", strict=True),
+    dict(name="NYT Business", cat="abd", url="https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", home="https://www.nytimes.com/section/business", strict=True),
+    dict(name="SEC", cat="abd", url="https://www.sec.gov/news/pressreleases.rss", home="https://www.sec.gov/newsroom", official=True),
+    dict(name="NYT Economy", cat="makro", url="https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml", home="https://www.nytimes.com/section/business/economy"),
+    dict(name="BBC Business", cat="makro", url="https://feeds.bbci.co.uk/news/business/rss.xml", home="https://www.bbc.com/news/business", strict=True),
+    dict(name="The Guardian", cat="makro", url="https://www.theguardian.com/business/rss", home="https://www.theguardian.com/business", strict=True),
+    dict(name="The Economist", cat="makro", url="https://www.economist.com/finance-and-economics/rss.xml", home="https://www.economist.com/finance-and-economics"),
+    dict(name="NPR", cat="makro", url="https://feeds.npr.org/1006/rss.xml", home="https://www.npr.org/sections/business/", strict=True),
+    dict(name="investingLive", cat="makro", url="https://investinglive.com/feed/news", home="https://investinglive.com"),
+    dict(name="Wolf Street", cat="makro", url="https://wolfstreet.com/feed/", home="https://wolfstreet.com"),
+    dict(name="Federal Reserve", cat="makro", url="https://www.federalreserve.gov/feeds/press_all.xml", home="https://www.federalreserve.gov/newsevents.htm", official=True),
+    dict(name="Fed konuşmaları", cat="makro", url="https://www.federalreserve.gov/feeds/speeches.xml", home="https://www.federalreserve.gov/newsevents/speeches.htm", official=True),
+    dict(name="NY Fed Liberty Street", cat="makro", url="https://libertystreeteconomics.newyorkfed.org/feed/", home="https://libertystreeteconomics.newyorkfed.org", official=True),
+    dict(name="BEA", cat="makro", url="https://apps.bea.gov/rss/rss.xml", home="https://www.bea.gov", official=True),
+]

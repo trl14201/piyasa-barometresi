@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Piyasa Barometresi: kripto ve ABD borsası risk skoru</title>
+<meta name="description" content="Kripto ve ABD borsasında ortam risk almaya uygun mu? Açık formüllü, 0-100 arası skor, geçmiş testi ve haberler.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
+<link rel="preload" href="fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/panel.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5.6 22A12 12 0 1 1 26.4 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M16 16 22 7.5" stroke="var(--brass)" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="16" r="2.6" fill="currentColor"/></svg>Piyasa Barometresi</a>
+    <nav aria-label="Sayfa bölümleri">
+      <a href="#hesap">Hesap</a><a href="#degisim">Değişim</a><a href="#gecmis">Geçmiş</a><a href="#test">Test</a><a href="#haberler">Haberler</a><a href="hakkinda.html">Hakkında</a>
+    </nav>
+    <button class="theme" id="theme" aria-label="Temayı değiştir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <p class="notice" id="stale" role="status" hidden>Bu veri 12 saatten eski. Otomatik güncelleme gecikmiş olabilir.</p>
+
+  <section class="hero" aria-labelledby="headline">
+    <div class="dial-box" id="dial-box">
+      <div class="key"><span><i></i>Bugün</span><span><i class="b"></i>Dün</span></div>
+    </div>
+    <div class="verdict">
+      <div class="switch" id="switch" role="group" aria-label="Piyasa seç"></div>
+      <h1 id="headline">Yükleniyor</h1>
+      <p id="sub"></p>
+      <div class="reasons">
+        <div><h2>Skoru yukarı çeken</h2><ul id="plus"></ul></div>
+        <div><h2>Skoru aşağı çeken</h2><ul id="minus"></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-alt">
+    <div class="head"><div><h2 id="h-alt">Dört alt skor</h2><p>Skor, bu dördünün eşit ağırlıklı ortalaması. 50, son yılların ortası demek.</p></div></div>
+    <div class="pillars" id="pillars"></div>
+  </section>
+
+  <section class="panel" id="hesap" aria-labelledby="h-hesap">
+    <div class="head"><div><h2 id="h-hesap">Açık hesap</h2><p>Son sütunu toplarsan skoru bulursun. Formülünü görmek için göstergenin adına bas.</p></div></div>
+    <div class="scroll"><table class="ledger" id="ledger">
+      <thead><tr><th>Gösterge</th><th class="r">Değer</th><th>Skor</th><th class="r w">Ağırlık</th><th class="r">Katkı</th></tr></thead><tbody></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="degisim" aria-labelledby="h-deg">
+    <div class="head"><div><h2 id="h-deg">Dünden bugüne ne değişti?</h2><p id="change-say"></p></div></div>
+    <div class="bridge" id="bridge"></div>
+  </section>
+
+  <section class="panel" id="gecmis" aria-labelledby="h-gec">
+    <div class="head"><div><h2 id="h-gec">Skorun geçmişi</h2><p>Her gün, o gün yayımlanmış olan verilerle hesaplandı.</p></div>
+      <div class="seg" id="range" role="group" aria-label="Zaman aralığı"><button data-v="1" aria-pressed="false">1 yıl</button><button data-v="3" aria-pressed="true">3 yıl</button><button data-v="5" aria-pressed="false">5 yıl</button><button data-v="all" aria-pressed="false">Tümü</button></div></div>
+    <div class="chart" id="history"></div>
+  </section>
+
+  <section class="panel" id="test" aria-labelledby="h-test">
+    <div class="head"><div><h2 id="h-test">Geçmiş testi: skor işe yarıyor mu?</h2><p>Skor bir banttayken, sonraki günlerde fiyat ne yaptı?</p></div>
+      <div class="seg" id="horizon" role="group" aria-label="Süre"><button data-v="30" aria-pressed="false">30 gün</button><button data-v="90" aria-pressed="true">90 gün</button></div></div>
+    <div class="tests" id="tests"></div>
+  </section>
+
+  <section class="panel" id="haberler" aria-labelledby="h-haber">
+    <div class="head"><div><h2 id="h-haber">Haberler</h2><p>Başlıklar kaynağın kendi dilinde. Haberler skora girmez.</p></div></div>
+    <div class="news" id="news"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Son güncelleme: <span id="stamp">bekleniyor</span>. Bu sayfa piyasanın durumunu ölçer; fiyat tahmini ya da yatırım tavsiyesi değildir. <a href="hakkinda.html">Nasıl hesaplanıyor?</a></p>
+</footer>
+<noscript><p class="wrap">Bu sayfa verileri göstermek için JavaScript kullanır.</p></noscript>
+</body>
+</html>

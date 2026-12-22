@@ -1,0 +1,67 @@
+name: Veriyi güncelle ve yayımla
+
+on:
+  schedule:
+    - cron: "17 */2 * * *" # iki saatte bir, UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # yalnızca haftalık state/ kaydı için
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      # Kaynak yanıt vermezse bir önceki çalışmanın verisi kullanılır.
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+      # Skor hesaplanamazsa burada durur; yayındaki sayfa olduğu gibi kalır.
+      - run: python -m pipeline.build
+      # GitHub, 60 gün hareketsiz kalan depoda zamanlanmış görevleri kapatır. Haftalık kayıt bunu da önler.
+      - name: Fonlama geçmişini haftada bir kaydet
+        if: github.ref == 'refs/heads/main'
+        run: |
+          last=$(git show HEAD:state/funding_btc.csv 2>/dev/null | tail -n 1 | cut -d, -f1)
+          age=$(( ( $(date -u +%s) - $(date -u -d "${last:-2019-01-01}" +%s) ) / 86400 ))
+          if [ "$age" -ge 7 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/funding_btc.csv
+            git diff --cached --quiet || { git commit -m "Fonlama geçmişini güncelle" && git push; }
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
