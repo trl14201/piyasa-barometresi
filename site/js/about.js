@@ -1,4 +1,5 @@
 import { $, el, n, pct, UNITS, day, theme, load, fail, stamp } from "./common.js";
+import { pipkin, brand } from "./pipkin.js";
 
 const MARKET = { abd: "ABD", kripto: "Kripto" };
 
@@ -9,6 +10,9 @@ async function start() {
   const { bands, pillars, indicators, sources, feeds, lags, quarter_lag } = D.meta;
   $("#bands").textContent = bands.map((b) => `${b.label}: ${b.min}–${b.max}`).join(", ") + ". Sınır değer üst banda girer.";
   $("#stamp").textContent = stamp(D);
+  brand(D.markets.genel.band);
+  const SAY = { uygun: "İki kulağı dik. Rahat.", temkinli: "Bir kulağı kırık. Etrafa bakıyor.", riskli: "Kulakları inik. Yere sinmiş." };
+  $("#moods").append(...bands.map((b) => el("div", { class: `b-${b.key}` }, pipkin(b.key), el("b", { text: b.label }), el("span", { text: `${b.min}–${b.max}` }), el("p", { text: SAY[b.key] }))));
 
   // Canlı örnek: VIX, ABD borsası
   const v = D.markets.abd, vix = v.items.find((i) => i.key === "vix"), p = v.pillars.stres;

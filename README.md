@@ -1,4 +1,6 @@
-# Piyasa Barometresi
+# Pipkin
+
+*Market mood, at a glance.* / Piyasanın hâli, bir bakışta.
 
 Kripto ve ABD borsasında ortamın risk almaya ne kadar elverişli olduğunu 0–100 arası, açık formüllü bir skorla gösteren statik sayfa. Fiyat tahmini ya da yatırım tavsiyesi değildir.
 
@@ -10,7 +12,9 @@ Kripto ve ABD borsasında ortamın risk almaya ne kadar elverişli olduğunu 0�
 - `pipeline/news.py`: RSS başlıkları.
 - `pipeline/build.py`: hepsini çalıştırır, `site/data/data.json` yazar.
 - `site/`: yayımlanan sayfa.
-- `.github/workflows/update.yml`: iki saatte bir güncelleyip GitHub Pages'e yayımlar.
+- `.github/workflows/update.yml`: iki saatte bir güncelleyip GitHub Pages'e yayımlar. Elle başlatmak için: `gh workflow run update.yml`.
+
+Pipkin'in kulakları durumu gösterir: ikisi dik uygun, biri kırık temkinli, ikisi inik riskli. Çizimi `site/js/pipkin.js` içindedir.
 
 ## Yerelde çalıştırma
 

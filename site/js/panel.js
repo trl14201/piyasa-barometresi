@@ -1,66 +1,46 @@
 import { $, el, n, pct, UNITS, day, ago, theme, load, fail, stamp } from "./common.js";
 import { drawHistory } from "./chart.js";
+import { pipkin, brand } from "./pipkin.js";
 
 const NAMES = { genel: "Genel", abd: "ABD borsası", kripto: "Kripto" };
 const HEADLINE = {
   riskli: { genel: "Ortam riskli", abd: "ABD borsasında ortam riskli", kripto: "Kriptoda ortam riskli" },
-  temkinli: { genel: "Ortam karışık, temkin gerektiriyor", abd: "ABD borsasında ortam karışık", kripto: "Kriptoda ortam karışık" },
+  temkinli: { genel: "Ortam karışık", abd: "ABD borsasında ortam karışık", kripto: "Kriptoda ortam karışık" },
   uygun: { genel: "Ortam risk almaya uygun", abd: "ABD borsasında ortam uygun", kripto: "Kriptoda ortam uygun" },
 };
 let D, market = "genel", range = "3", horizon = "90";
 
 const pressed = (box, attr, val) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset[attr] === val));
 
-/* Kadran: 0 sol altta, 100 sağ altta, 240 derecelik yay */
-const deg = (s) => -120 + 2.4 * s;
-const at = (s, r) => { const a = (deg(s) * Math.PI) / 180; return [200 + r * Math.sin(a), 200 - r * Math.cos(a)]; };
-const arc = (a, b, r) => {
-  const [x1, y1] = at(a, r), [x2, y2] = at(b, r);
-  return `M${x1} ${y1}A${r} ${r} 0 ${deg(b) - deg(a) > 180 ? 1 : 0} 1 ${x2} ${y2}`;
-};
-function buildDial() {
-  const svg = el("svg", { class: "dial", viewBox: "0 0 400 400", role: "img", id: "dial" });
-  svg.append(el("circle", { class: "face", cx: 200, cy: 200, r: 198 }), el("circle", { class: "rim", cx: 200, cy: 200, r: 198 }));
-  for (const b of D.meta.bands) {
-    svg.append(
-      el("path", { d: arc(b.min + (b.min ? 0.4 : 0), b.max - (b.max < 100 ? 0.4 : 0), 156), fill: "none", stroke: `var(--${b.key})`, "stroke-width": 9 }),
-      el("path", { id: `z-${b.key}`, d: arc(b.min, b.max, 172), fill: "none" }),
-      el("text", { class: "zone", "text-anchor": "middle" }, el("textPath", { href: `#z-${b.key}`, startOffset: "50%", text: b.label })));
-  }
-  for (let s = 0; s <= 100; s += 5) {
-    const major = s % 20 === 0, [x1, y1] = at(s, 148), [x2, y2] = at(s, major ? 134 : 141);
-    svg.append(el("line", { class: major ? "tick" : "tick minor", x1, y1, x2, y2 }));
-    if (major) { const [x, y] = at(s, 118); svg.append(el("text", { class: "n", x, y, text: s })); }
-  }
-  svg.append(
-    el("g", { class: "hand", id: "h-prev" }, el("line", { class: "set", x1: 200, y1: 200, x2: 200, y2: 70 }), el("circle", { class: "set", cx: 200, cy: 78, r: 5 })),
-    el("g", { class: "hand", id: "h-now" }, el("polygon", { class: "needle", points: "200,50 205,200 203,232 197,232 195,200" })),
-    el("circle", { class: "needle", cx: 200, cy: 200, r: 11 }), el("circle", { cx: 200, cy: 200, r: 4, fill: "var(--brass)" }),
-    el("text", { class: "big", x: 200, y: 312, id: "big" }), el("text", { class: "n", x: 200, y: 340, id: "word" }));
-  $("#dial-box").prepend(svg);
-  $("#h-now").style.transform = $("#h-prev").style.transform = `rotate(${deg(50)}deg)`;
-}
-
 function renderHero(v) {
-  requestAnimationFrame(() => {
-    $("#h-now").style.transform = `rotate(${deg(v.score)}deg)`;
-    $("#h-prev").style.transform = `rotate(${deg(v.prev)}deg)`;
-  });
+  $("#hero").className = `hero b-${v.band}`;
+  $("#walk").replaceChildren(pipkin(v.band));
+  $("#walk").style.left = `${v.score}%`;
   $("#big").textContent = n(v.score);
-  $("#word").textContent = `${NAMES[market]}, ${D.band[v.band].label}`;
-  $("#dial").setAttribute("aria-label", `${NAMES[market]} skoru 100 üzerinden ${n(v.score)}, ${D.band[v.band].label}. Dün ${n(v.prev)}.`);
+  $("#scale").setAttribute("aria-label", `${NAMES[market]} skoru 100 üzerinden ${n(v.score)}, ${D.band[v.band].label}. Dün ${n(v.prev)}.`);
   $("#headline").textContent = HEADLINE[v.band][market];
   const diff = v.score - v.prev;
   const move = Math.abs(diff) < 0.05 ? "Dünden bu yana değişmedi." : `Dün ${n(v.prev, 1)} idi, ${n(Math.abs(diff), 1)} puan ${diff > 0 ? "yükseldi" : "düştü"}.`;
   const price = (k) => { const p = D.markets[k].price; return `${D.meta.markets[k].price} ${k === "kripto" ? "$" : ""}${n(p.value)} (${pct((p.value / p.prev - 1) * 100, 1, true)})`; };
   const prices = (market === "genel" ? ["abd", "kripto"] : [market]).map(price).join(", ");
-  $("#sub").textContent = `Skor 100 üzerinden ${n(v.score, 1)}. ${move} ${prices}. Skor bugünkü durumu ölçer, fiyatı tahmin etmez.`;
+  $("#sub").textContent = `${move} ${prices}. Skor bugünkü durumu ölçer, fiyatı tahmin etmez.`;
   const pull = v.items.filter((i) => i.score != null).map((i) => ({ ...i, pull: i.weight * (i.score - 50) }));
   const fill = (id, list, key) => $(id).replaceChildren(...(list.length ? list.map((i) =>
     el("li", {}, el("span", { text: D.ind[i.key][key] }), el("b", { class: i.pull > 0 ? "pos num" : "neg num", text: n(i.pull, 1, true) })))
     : [el("li", { class: "muted", text: "Belirgin bir etken yok." })]));
   fill("#plus", pull.filter((i) => i.pull > 0.05).sort((a, b) => b.pull - a.pull).slice(0, 4), "good");
   fill("#minus", pull.filter((i) => i.pull < -0.05).sort((a, b) => a.pull - b.pull).slice(0, 4), "bad");
+
+  /* Bir göstergenin skoru 0–100 olduğundan etkisi en çok ağırlığının 50 katıdır. */
+  const caps = pull.map((i) => i.weight * 50), low = n(Math.min(...caps), 1), top = n(Math.max(...caps), 1);
+  const peak = (s) => n(Math.max(0, ...pull.map((i) => i.pull * s)), 1);
+  const note = (id, sign, does, end, x) => $(id).replaceChildren(
+    el("p", {}, el("b", { text: "Ne demek? " }), `Skor 50'den başlar. ${sign}${x}, o göstergenin skor${does} demek.`),
+    el("p", {}, el("b", { text: "Aralığı: " }), `0 ile ${sign}${top} arası. 0 etkisiz, ${sign}${top} ${end}. Sınır göstergenin ağırlığına bağlı: en hafifinde ${sign}${low}, en ağırında ${sign}${top}.`));
+  note("#plus-note", "+", `a ${peak(1)} puan eklediği`, "en güçlü destek", peak(1));
+  note("#minus-note", "−", `dan ${peak(-1)} puan götürdüğü`, "en güçlü baskı", peak(-1));
+  const r1 = (x) => Math.round(x * 10) / 10, plus = r1(pull.reduce((a, i) => a + Math.max(0, i.pull), 0));
+  $("#pull-sum").textContent = `Listelerde en güçlü dörder gösterge var. Hepsi toplanınca skor çıkar: 50\u00a0+\u00a0${n(plus, 1)}\u00a0−\u00a0${n(r1(50 + plus - r1(v.score)), 1)}\u00a0=\u00a0${n(v.score, 1)}.`;
 }
 
 const bandOf = (s) => D.meta.bands.find((b) => s < b.max)?.key ?? "uygun";
@@ -69,8 +49,8 @@ const meter = (s) => el("div", { class: `meter c-${bandOf(s)}` }, el("i", { styl
 function renderPillars(v) {
   $("#pillars").replaceChildren(...Object.entries(D.meta.pillars).map(([k, p]) => {
     const { score, prev } = v.pillars[k], d = score - prev;
-    return el("div", { class: "pillar" }, el("h3", { text: p.label }), el("p", { text: p.question }),
-      el("div", { class: "v" }, n(score), el("small", { text: Math.abs(d) < 0.05 ? "dünle aynı" : `dünden ${n(d, 1, true)}` })), meter(score));
+    return el("li", {}, pipkin(bandOf(score)), el("div", {}, el("h3", { text: p.label }), el("p", { text: p.question })),
+      el("div", { class: "v" }, n(score), el("small", { text: `${D.band[bandOf(score)].label}, ${Math.abs(d) < 0.05 ? "dünle aynı" : `dünden ${n(d, 1, true)}`}` })));
   }));
 }
 
@@ -174,7 +154,7 @@ async function start() {
   }
   $("#stamp").textContent = stamp(D);
   if (Date.now() - new Date(D.generated) > 12 * 3600e3) $("#stale").hidden = false;
-  buildDial(); render(); renderTests(); renderNews();
+  brand(D.markets.genel.band); render(); renderTests(); renderNews();
   new ResizeObserver(() => renderHistory()).observe($("#history"));
 }
 start();
